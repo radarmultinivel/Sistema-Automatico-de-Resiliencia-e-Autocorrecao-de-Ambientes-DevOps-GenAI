@@ -1,0 +1,18 @@
+{
+  "_metadata": {
+    "author": "L. A. Leandro",
+    "location": "Sao Jose dos Campos - SP",
+    "date": "27/05/2026"
+  },
+  "service": "auth-api",
+  "severity": "critical",
+  "message": "503 Service Unavailable - timeout exceeded after 30s of retries",
+  "timestamp": "2026-05-27T18:00:00Z",
+  "source": "datadog",
+  "metadata": {
+    "environment": "production",
+    "region": "us-east-1",
+    "pod_name": "auth-api-7d8f9c6b4c-x5yzw",
+    "namespace": "production"
+  }
+}

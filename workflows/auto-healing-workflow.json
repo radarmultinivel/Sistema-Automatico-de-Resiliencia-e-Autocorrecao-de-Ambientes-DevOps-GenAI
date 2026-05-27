@@ -1,0 +1,473 @@
+{
+  "_metadata": {
+    "author": "L. A. Leandro",
+    "location": "Sao Jose dos Campos - SP",
+    "date": "27/05/2026"
+  },
+  "name": "Auto-Healing Agent",
+  "nodes": [
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000001",
+      "name": "Webhook Receptor",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "auto-heal",
+      "parameters": {
+        "path": "auto-heal",
+        "responseMode": "lastNode",
+        "options": {},
+        "httpMethod": "POST"
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000002",
+      "name": "Extrair Alerta",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [450, 300],
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "service",
+              "value": "={{ $json.body.service }}"
+            },
+            {
+              "name": "severity",
+              "value": "={{ $json.body.severity }}"
+            },
+            {
+              "name": "message",
+              "value": "={{ $json.body.message }}"
+            },
+            {
+              "name": "timestamp",
+              "value": "={{ $json.body.timestamp }}"
+            },
+            {
+              "name": "source",
+              "value": "={{ $json.body.source || 'unknown' }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000003",
+      "name": "Coletar Logs",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [650, 300],
+      "parameters": {
+        "command": "bash",
+        "parameters": {
+          "command": "/scripts/fetch-logs.sh \"={{ $json.service }}\" 20"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000004",
+      "name": "Diagnóstico IA",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 2,
+      "position": [850, 300],
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "Você é um engenheiro de infraestrutura Sênior especialista em auto-cura. Analise o alerta e os logs abaixo e responda estritamente no formato JSON."
+            },
+            {
+              "role": "user",
+              "content": "Alerta recebido:\nServiço: {{ $node[\"Extrair Alerta\"].json.service }}\nSeveridade: {{ $node[\"Extrair Alerta\"].json.severity }}\nMensagem: {{ $node[\"Extrair Alerta\"].json.message }}\n\nLogs coletados:\n{{ $node[\"Coletar Logs\"].json.stdout || \"Nenhum log disponível\" }}\n\nResponda apenas com JSON no formato:\n{ \"classification\": \"BAIXA|MÉDIA|ALTA|CRÍTICA\", \"action\": \"restart_pod|clear_cache|restart_service|no_action|escalate\", \"reason\": \"explicação técnica\", \"suggested_command\": \"comando sugerido\" }"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.2,
+          "maxTokens": 500
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "cred-openai-placeholder"
+        }
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000005",
+      "name": "Parsear Diagnóstico",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [1050, 300],
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "classification",
+              "value": "={{ $json.message.match(/\"classification\"\\s*:\\s*\"([^\"]+)\"/)[1] }}"
+            },
+            {
+              "name": "action",
+              "value": "={{ $json.message.match(/\"action\"\\s*:\\s*\"([^\"]+)\"/)[1] }}"
+            },
+            {
+              "name": "reason",
+              "value": "={{ $json.message.match(/\"reason\"\\s*:\\s*\"([^\"]+)\"/)[1] }}"
+            },
+            {
+              "name": "suggested_command",
+              "value": "={{ $json.message.match(/\"suggested_command\"\\s*:\\s*\"([^\"]+)\"/)[1] }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000006",
+      "name": "Roteador de Ação",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 2,
+      "position": [1250, 300],
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.action }}",
+        "rules": [
+          {
+            "outputKey": "restart_pod",
+            "value2": "restart_pod"
+          },
+          {
+            "outputKey": "clear_cache",
+            "value2": "clear_cache"
+          },
+          {
+            "outputKey": "restart_service",
+            "value2": "restart_service"
+          },
+          {
+            "outputKey": "escalate",
+            "value2": "escalate"
+          }
+        ],
+        "fallbackOutput": "no_action"
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000007",
+      "name": "Executar: Restart Pod",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1450, 100],
+      "parameters": {
+        "command": "bash",
+        "parameters": {
+          "command": "/scripts/remediate-restart-pod.sh \"={{ $node[\"Extrair Alerta\"].json.service }}\" 2>&1"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000008",
+      "name": "Executar: Limpar Cache",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1450, 300],
+      "parameters": {
+        "command": "bash",
+        "parameters": {
+          "command": "/scripts/remediate-clear-cache.sh 2>&1"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000009",
+      "name": "Executar: Restart Service",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1450, 500],
+      "parameters": {
+        "command": "bash",
+        "parameters": {
+          "command": "/scripts/remediate-restart-service.sh \"={{ $node[\"Extrair Alerta\"].json.service }}\" 2>&1"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000010",
+      "name": "Montar Resposta",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [1650, 300],
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "status",
+              "value": "remediated"
+            },
+            {
+              "name": "service",
+              "value": "={{ $node[\"Extrair Alerta\"].json.service }}"
+            },
+            {
+              "name": "action_executed",
+              "value": "={{ $node[\"Roteador de Ação\"].json.action || \"no_action\" }}"
+            },
+            {
+              "name": "diagnosis",
+              "value": "={{ $node[\"Parsear Diagnóstico\"].json.reason }}"
+            },
+            {
+              "name": "remediation_output",
+              "value": "={{ $json.stdout || $json.stderr || \"N/A\" }}"
+            },
+            {
+              "name": "timestamp",
+              "value": "={{ new Date().toISOString() }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000011",
+      "name": "Registrar Log",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1850, 300],
+      "parameters": {
+        "command": "bash",
+        "parameters": {
+          "command": "echo \"[{{ new Date().toISOString() }}] Serviço={{ $node[\"Extrair Alerta\"].json.service }} | Ação={{ $node[\"Parsear Diagnóstico\"].json.action }} | Status=remediated | Diagnóstico={{ $node[\"Parsear Diagnóstico\"].json.reason }}\" >> /logs/execution.log"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000012",
+      "name": "Responder Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [2050, 300],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}"
+      }
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000013",
+      "name": "Escalar para Humano",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1450, 700],
+      "parameters": {}
+    },
+    {
+      "id": "1a2b3c4d-1111-4444-8888-000000000014",
+      "name": "Nenhuma Ação Necessária",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1450, 900],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Webhook Receptor": {
+      "main": [
+        [
+          {
+            "node": "Extrair Alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair Alerta": {
+      "main": [
+        [
+          {
+            "node": "Coletar Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Coletar Logs": {
+      "main": [
+        [
+          {
+            "node": "Diagnóstico IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Diagnóstico IA": {
+      "main": [
+        [
+          {
+            "node": "Parsear Diagnóstico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear Diagnóstico": {
+      "main": [
+        [
+          {
+            "node": "Roteador de Ação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Roteador de Ação": {
+      "main": [
+        [
+          {
+            "node": "Executar: Restart Pod",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Executar: Limpar Cache",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Executar: Restart Service",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalar para Humano",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nenhuma Ação Necessária",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar: Restart Pod": {
+      "main": [
+        [
+          {
+            "node": "Montar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar: Limpar Cache": {
+      "main": [
+        [
+          {
+            "node": "Montar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar: Restart Service": {
+      "main": [
+        [
+          {
+            "node": "Montar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalar para Humano": {
+      "main": [
+        [
+          {
+            "node": "Montar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nenhuma Ação Necessária": {
+      "main": [
+        [
+          {
+            "node": "Montar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar Resposta": {
+      "main": [
+        [
+          {
+            "node": "Registrar Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Log": {
+      "main": [
+        [
+          {
+            "node": "Responder Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "devops"
+    },
+    {
+      "name": "auto-healing"
+    },
+    {
+      "name": "genai"
+    }
+  ]
+}

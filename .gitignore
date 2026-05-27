@@ -1,0 +1,42 @@
+# Desenvolvido por L. A. Leandro - Sao Jose dos Campos - SP
+# Data: 27/05/2026
+
+# Logs
+logs/
+*.log
+
+# Environment variables
+.env
+.env.local
+.env.production
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# n8n
+node_modules/
+home/node/.n8n/
+
+# Docker
+docker-data/
+
+# Temp
+tmp/
+temp/
+/tmp/
+*.tmp
+
+# Test artifacts
+/tmp/simulate-alert-response.json
+/tmp/test-*.log
+/tmp/test-*.json
+/tmp/logs/

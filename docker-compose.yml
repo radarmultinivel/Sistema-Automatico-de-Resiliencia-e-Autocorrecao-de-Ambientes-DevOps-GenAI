@@ -1,0 +1,34 @@
+# Desenvolvido por L. A. Leandro - Sao Jose dos Campos - SP
+# Data: 27/05/2026
+version: '3.8'
+
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n-auto-heal
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    volumes:
+      - ./workflows:/home/node/.n8n/workflows
+      - ./scripts:/scripts:ro
+      - ./logs:/logs
+      - n8n_data:/home/node/.n8n
+    environment:
+      - N8N_SECURE_COOKIE=false
+      - N8N_METRICS=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      - WEBHOOK_URL=http://localhost:5678/
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+    entrypoint: >
+      sh -c "n8n start"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  n8n_data:
